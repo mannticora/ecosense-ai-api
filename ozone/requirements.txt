@@ -1,0 +1,6 @@
+pandas
+scikit-learn
+matplotlib
+joblib
+boto3
+botocore[crt]
