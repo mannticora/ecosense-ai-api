@@ -158,13 +158,28 @@ body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; b
   </div>
   <div class="footer">
     Datos provistos por <a href="https://cdmx-air-quality-api-production.up.railway.app" target="_blank">CDMX Air Quality API</a>
-    · Análisis con Azure AI ·
-    <a href="https://ecosense-api.yellowbay-011c71f1.southcentralus.azurecontainerapps.io/docs" target="_blank">Documentación API</a>
+    · Análisis con Azure AI y Claude en Amazon Bedrock ·
+    <a href="/docs" target="_blank">Documentación API</a>
   </div>
 </div>
 <script>
-const API = 'https://ecosense-api.yellowbay-011c71f1.southcentralus.azurecontainerapps.io';
-const KEY = 'ecosense_dev_key_2026_cdmx_aire';
+// El dashboard lo sirve la misma API, así que usamos el mismo origen
+const API = window.location.origin;
+// La clave la escribe cada persona y solo vive en esta pestaña del navegador
+async function apiFetch(path, options = {}) {
+  let key = sessionStorage.getItem('ecosense-key');
+  if (!key) {
+    key = (window.prompt('Escribe tu API key de EcoSense') || '').trim();
+    if (!key) throw new Error('Falta la API key');
+    sessionStorage.setItem('ecosense-key', key);
+  }
+  const r = await fetch(API + path, { ...options, headers: { ...options.headers, 'X-API-Key': key } });
+  if (r.status === 401 || r.status === 403) {
+    sessionStorage.removeItem('ecosense-key');
+    throw new Error('API key inválida');
+  }
+  return r;
+}
 function switchTab(name, el) {
   document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
   document.querySelectorAll('.panel').forEach(p => p.classList.remove('active'));
@@ -187,7 +202,7 @@ async function analyzeReport() {
   const orig = '<i class="ti ti-send" aria-hidden="true"></i> Analizar reporte';
   setLoading('btn-report', true, orig);
   try {
-    const r = await fetch(API + '/report/analyze', { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-API-Key': KEY }, body: JSON.stringify({ text }) });
+    const r = await apiFetch('/report/analyze', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ text }) });
     const d = await r.json();
     document.getElementById('r-lang').textContent = (d.detected_language || '—').toUpperCase();
     document.getElementById('r-translation').textContent = d.translated_text || '—';
@@ -196,7 +211,7 @@ async function analyzeReport() {
     const top = Math.max(conf.positive || 0, conf.neutral || 0, conf.negative || 0);
     document.getElementById('r-confidence').textContent = (top * 100).toFixed(0) + '%';
     document.getElementById('result-report').classList.add('show');
-  } catch(e) { alert('Error al conectar con la API.'); }
+  } catch(e) { alert(e.message === 'API key inválida' ? e.message : 'Error al conectar con la API.'); }
   setLoading('btn-report', false, orig);
 }
 async function translateText() {
@@ -206,12 +221,12 @@ async function translateText() {
   const orig = '<i class="ti ti-arrow-right" aria-hidden="true"></i> Traducir';
   setLoading('btn-translate', true, orig);
   try {
-    const r = await fetch(API + '/translate', { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-API-Key': KEY }, body: JSON.stringify({ text, target_language: target }) });
+    const r = await apiFetch('/translate', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ text, target_language: target }) });
     const d = await r.json();
     document.getElementById('t-lang').textContent = (d.detected_language || '—').toUpperCase();
     document.getElementById('t-result').textContent = d.translated_text || '—';
     document.getElementById('result-translate').classList.add('show');
-  } catch(e) { alert('Error al conectar con la API.'); }
+  } catch(e) { alert(e.message === 'API key inválida' ? e.message : 'Error al conectar con la API.'); }
   setLoading('btn-translate', false, orig);
 }
 async function analyzeImage() {
@@ -220,14 +235,14 @@ async function analyzeImage() {
   const orig = '<i class="ti ti-eye" aria-hidden="true"></i> Analizar imagen';
   setLoading('btn-image', true, orig);
   try {
-    const r = await fetch(API + '/analyze/image', { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-API-Key': KEY }, body: JSON.stringify({ image_url: url }) });
+    const r = await apiFetch('/analyze/image', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ image_url: url }) });
     const d = await r.json();
     if (d.detail) throw new Error(d.detail);
     document.getElementById('i-caption').textContent = d.caption || '—';
     document.getElementById('i-confidence').textContent = ((d.caption_confidence || 0) * 100).toFixed(0) + '%';
     document.getElementById('i-tags').innerHTML = (d.tags || []).map(t => '<span class="tag">' + t + '</span>').join('');
     document.getElementById('result-image').classList.add('show');
-  } catch(e) { alert('Error al analizar la imagen. Verifica que la URL sea pública y directa a una imagen.'); }
+  } catch(e) { alert(e.message === 'API key inválida' ? e.message : 'Error al analizar la imagen. Verifica que la URL sea pública y directa a una imagen.'); }
   setLoading('btn-image', false, orig);
 }
 async function getLive(pollutant) {
@@ -238,7 +253,7 @@ async function getLive(pollutant) {
   document.getElementById('l-zone').textContent = '...';
   document.getElementById('l-pollutant').textContent = pollutant.toUpperCase();
   try {
-    const r = await fetch(API + '/analyze/live-air-quality/' + pollutant, { headers: { 'X-API-Key': KEY } });
+    const r = await apiFetch('/analyze/live-air-quality/' + pollutant);
     const d = await r.json();
     if (d.detail) throw new Error(d.detail);
     document.getElementById('l-value').textContent = d.value;
@@ -249,7 +264,7 @@ async function getLive(pollutant) {
     document.getElementById('l-ai').textContent = d.ai_analysis || 'Sin análisis disponible.';
   } catch(e) {
     document.getElementById('l-value').textContent = '—';
-    document.getElementById('l-ai').textContent = 'Error al obtener datos. Intenta de nuevo.';
+    document.getElementById('l-ai').textContent = e.message === 'API key inválida' ? e.message : 'Error al obtener datos. Intenta de nuevo.';
   }
 }
 document.getElementById('image-url').addEventListener('input', function() {

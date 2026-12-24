@@ -32,10 +32,6 @@ jobs:
           AZURE_TRANSLATOR_REGION: southcentralus
           AZURE_VISION_KEY: dummy_key
           AZURE_VISION_ENDPOINT: https://dummy.cognitiveservices.azure.com/
-          AZURE_OPENAI_KEY: dummy_key
-          AZURE_OPENAI_ENDPOINT: https://dummy.openai.azure.com/
-          AZURE_OPENAI_DEPLOYMENT: gpt-5-mini
-          AZURE_OPENAI_API_VERSION: 2024-12-01-preview
-          ECOSENSE_API_KEY: ecosense_dev_key_2026_cdmx_aire
+          ECOSENSE_API_KEY: test-only-key
           CDMX_API_URL: https://dummy-api.example.com
         run: pytest -v

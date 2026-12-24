@@ -1,10 +1,11 @@
+from botocore.exceptions import ClientError
 from fastapi.testclient import TestClient
 from unittest.mock import patch
 from main import app
 
 client = TestClient(app)
 
-VALID_KEY = "ecosense_dev_key_2026_cdmx_aire"
+VALID_KEY = "test-only-key"
 
 
 def test_root_endpoint():
@@ -52,9 +53,10 @@ def test_sentiment_with_valid_key_succeeds(mock_analyze):
     assert response.status_code == 200
     assert response.json()["sentiment"] == "positive"
 
-@patch("main.openai_client.chat.completions.create")
+
+@patch("main.bedrock_client.converse")
 @patch("main.requests.get")
-def test_live_air_quality_endpoint(mock_get, mock_openai):
+def test_live_air_quality_endpoint(mock_get, mock_converse):
     # Simula respuesta de la CDMX Air Quality API
     mock_get.return_value.json.return_value = [{
         "id": 1, "station": "TEST", "zone": "Norte",
@@ -62,10 +64,11 @@ def test_live_air_quality_endpoint(mock_get, mock_openai):
         "timestamp": "2026-01-01T00:00:00"
     }]
 
-    # Simula respuesta de Azure OpenAI
-    mock_message = type("MockMessage", (), {"content": "Análisis de prueba"})()
-    mock_choice = type("MockChoice", (), {"message": mock_message})()
-    mock_openai.return_value = type("MockResponse", (), {"choices": [mock_choice]})()
+    # Simula respuesta de Claude en Bedrock, con un bloque de razonamiento
+    mock_converse.return_value = {"output": {"message": {"content": [
+        {"reasoningContent": {"reasoningText": {"text": ""}}},
+        {"text": "Análisis de prueba"}
+    ]}}}
 
     response = client.get(
         "/analyze/live-air-quality/pm25",
@@ -75,3 +78,24 @@ def test_live_air_quality_endpoint(mock_get, mock_openai):
     assert response.status_code == 200
     assert response.json()["zone"] == "Norte"
     assert response.json()["ai_analysis"] == "Análisis de prueba"
+
+
+@patch("main.bedrock_client.converse")
+def test_bedrock_error_returns_502(mock_converse):
+    mock_converse.side_effect = ClientError(
+        {"Error": {"Code": "AccessDeniedException", "Message": "denied"}}, "Converse"
+    )
+
+    response = client.post(
+        "/analyze/environmental",
+        headers={"X-API-Key": VALID_KEY},
+        json={"pollutant": "o3", "value": 42.0, "unit": "ppb"}
+    )
+
+    assert response.status_code == 502
+
+
+def test_dashboard_has_no_api_key():
+    response = client.get("/dashboard")
+    assert response.status_code == 200
+    assert "const KEY" not in response.text

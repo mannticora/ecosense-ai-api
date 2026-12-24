@@ -3,7 +3,9 @@ from fastapi import Security, HTTPException, status
 from fastapi.security import APIKeyHeader
 import os
 import uuid
+import boto3
 import requests
+from botocore.exceptions import BotoCoreError, ClientError
 from dotenv import load_dotenv
 from fastapi import FastAPI
 from pydantic import BaseModel
@@ -11,7 +13,6 @@ from azure.ai.textanalytics import TextAnalyticsClient
 from azure.core.credentials import AzureKeyCredential
 from fastapi import HTTPException
 from typing import Optional
-from openai import AzureOpenAI
 from fastapi.staticfiles import StaticFiles
 from fastapi.responses import FileResponse
 
@@ -27,10 +28,8 @@ TRANSLATOR_REGION = os.getenv("AZURE_TRANSLATOR_REGION")
 VISION_KEY = os.getenv("AZURE_VISION_KEY")
 VISION_ENDPOINT = os.getenv("AZURE_VISION_ENDPOINT")
 
-OPENAI_KEY = os.getenv("AZURE_OPENAI_KEY")
-OPENAI_ENDPOINT = os.getenv("AZURE_OPENAI_ENDPOINT")
-OPENAI_DEPLOYMENT = os.getenv("AZURE_OPENAI_DEPLOYMENT")
-OPENAI_API_VERSION = os.getenv("AZURE_OPENAI_API_VERSION")
+BEDROCK_REGION = os.getenv("BEDROCK_REGION", "us-east-1")
+BEDROCK_MODEL_ID = os.getenv("BEDROCK_MODEL_ID", "global.anthropic.claude-haiku-5-5")
 
 API_KEY = os.getenv("ECOSENSE_API_KEY")
 api_key_header = APIKeyHeader(name="X-API-Key")
@@ -45,11 +44,8 @@ def verify_api_key(key: str = Security(api_key_header)):
         )
     return key
 
-openai_client = AzureOpenAI(
-    api_key=OPENAI_KEY,
-    azure_endpoint=OPENAI_ENDPOINT,
-    api_version=OPENAI_API_VERSION
-)
+# boto3 toma las credenciales del entorno (aws login en local, rol de IAM en AWS)
+bedrock_client = boto3.client("bedrock-runtime", region_name=BEDROCK_REGION)
 
 client = TextAnalyticsClient(
     endpoint=LANGUAGE_ENDPOINT,
@@ -135,17 +131,22 @@ def get_environmental_analysis(pollutant: str, value: float, unit: str) -> str:
         f"¿Qué significa esto y qué recomendación le darías a alguien en CDMX?"
     )
 
-    response = openai_client.chat.completions.create(
-        model=OPENAI_DEPLOYMENT,
-        messages=[
-            {"role": "system", "content": system_prompt},
-            {"role": "user", "content": user_prompt}
-        ],
-        max_completion_tokens=600,
-        reasoning_effort="low"
-    )
+    try:
+        response = bedrock_client.converse(
+            modelId=BEDROCK_MODEL_ID,
+            system=[{"text": system_prompt}],
+            messages=[{"role": "user", "content": [{"text": user_prompt}]}],
+            inferenceConfig={"maxTokens": 2000}
+        )
+    except (BotoCoreError, ClientError) as error:
+        raise HTTPException(
+            status_code=502,
+            detail=f"Error de Amazon Bedrock: {type(error).__name__}"
+        )
 
-    return response.choices[0].message.content
+    # La respuesta también puede traer bloques de razonamiento: solo usamos el texto
+    blocks = response["output"]["message"]["content"]
+    return "".join(block["text"] for block in blocks if "text" in block)
 
 def get_latest_measurement(pollutant: str) -> dict:
     url = f"{CDMX_API_URL}/measurements/"
