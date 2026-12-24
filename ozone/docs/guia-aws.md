@@ -2,6 +2,15 @@
 
 Usa la región **us-east-1 (N. Virginia)** en todos los pasos.
 
+## Antes: crea tu cuenta de AWS
+
+Un AWS Builder ID no es una cuenta de AWS. Al [crear la cuenta](https://aws.amazon.com/free/) puedes elegir entre dos planes:
+
+- **Paid**: acepta cupones de créditos promocionales. Te pueden cobrar lo que los créditos no cubran.
+- **Free**: no genera cargos, pero [no acepta otros créditos promocionales](https://docs.aws.amazon.com/awsaccountbilling/latest/aboutv2/free-tier-plans.html).
+
+Los créditos promocionales [no cubren AWS Marketplace](https://aws.amazon.com/awscredits/), por donde se cobra Claude en Bedrock. Cuenta con pagar esa parte.
+
 ## 1. Pon una alerta de gasto
 
 1. En la consola de AWS, busca **Budgets** y elige **Create budget**.

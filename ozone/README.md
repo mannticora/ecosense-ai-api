@@ -20,6 +20,12 @@ Trained on 2,452 days (2015 to 2021) and tested on the next 614 days (2021 to 20
 
 The model beats the baseline by 12%, but it misses sudden changes because it doesn't use a weather forecast.
 
+## Status
+
+- [x] Trained on Windows with Python 3.14, with the results shown above (December 2026)
+- [ ] Upload to Amazon S3, tested only against a simulated AWS so far
+- [ ] Explanation from Claude on Amazon Bedrock, tested only against a simulated AWS so far
+
 ## Architecture
 
 ![Architecture](docs/img/architecture.png)
