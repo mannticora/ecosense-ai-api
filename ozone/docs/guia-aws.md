@@ -4,7 +4,11 @@ Usa la región **us-east-1 (N. Virginia)** en todos los pasos.
 
 ## Antes: crea tu cuenta de AWS
 
-Un AWS Builder ID no es una cuenta de AWS. Al [crear la cuenta](https://aws.amazon.com/free/) puedes elegir entre dos planes:
+Un AWS Builder ID no es una cuenta de AWS. Usa el [registro avanzado](https://signin.aws.amazon.com/signup?request_type=register), que crea la cuenta con correo y usuario raíz.
+
+Si la página dice "you will create a new AWS account managed through your Builder ID", estás en el registro nuevo. Esa cuenta no tiene usuario raíz, sus usuarios IAM no entran a la consola y [no admite funciones entre regiones](https://docs.aws.amazon.com/accounts/latest/reference/supported-services-sign-up-new.html). Esta guía no está adaptada a ella.
+
+Durante el registro puedes elegir entre dos planes:
 
 - **Paid**: acepta cupones de créditos promocionales. Te pueden cobrar lo que los créditos no cubran.
 - **Free**: no genera cargos, pero [no acepta otros créditos promocionales](https://docs.aws.amazon.com/awsaccountbilling/latest/aboutv2/free-tier-plans.html).
